@@ -50,6 +50,7 @@ jobs:
               - 'user/**'
               - 'monitoring/**'
               - 'ops/nginx/**'
+              - 'ops/host-retention/**'
               - 'tests/api_tests/**'
               - 'tests/asset/unit_tests/**'
               - 'tests/storage_tests/**'
@@ -158,6 +159,7 @@ jobs:
 
       - name: Run unit tests
         run: |
+          python -m unittest discover -s ops/host-retention/tests -p 'test_*.py'
           python -m unittest discover -s credit_account/unit_tests -p 'test_*.py'
           python -m unittest discover -s experiment/unit_tests -p 'test_*.py'
           python -m unittest discover -s user/unit_tests -p 'test_*.py'
@@ -210,6 +212,12 @@ jobs:
           BACKEND_IMAGE="${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}" docker compose -f docker-compose.prod.yml config --quiet
           docker compose -f monitoring/docker-compose.yml config --quiet
 
+      - name: Validate host services and deployment scripts
+        run: |
+          bash -n ops/host-retention/install.sh
+          bash -n monitoring/start-stack.sh
+          systemd-analyze verify ops/host-retention/systemd/*.{service,timer}
+
       - name: Check Docker build
         if: needs.changes.outputs.app == 'true'
         uses: docker/build-push-action@v6
@@ -257,6 +265,9 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
+    concurrency:
+      group: gifgloo-production-ec2
+      cancel-in-progress: false
     needs: [changes, build, deploy-lambda]
     if: >-
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
@@ -299,7 +310,7 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "docker-compose.prod.yml,monitoring,ops/nginx"
+          source: "docker-compose.prod.yml,monitoring,ops/nginx,ops/host-retention"
           target: "~/gifgloo-backend"
           overwrite: true
 
@@ -334,13 +345,15 @@ jobs:
               echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
             fi
             export BACKEND_IMAGE="${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
+            sudo bash ops/host-retention/install.sh
             sudo systemctl stop gifgloo || true
             sudo systemctl disable gifgloo || true
             mkdir -p /tmp/gifgloo-node-exporter
             docker compose -f docker-compose.prod.yml pull app
             docker compose -f docker-compose.prod.yml run --rm --no-deps app alembic upgrade head
             docker compose -f docker-compose.prod.yml up -d app
-            docker compose --env-file .env -f monitoring/docker-compose.yml up -d
+            bash monitoring/start-stack.sh
+            sudo bash ops/host-retention/install.sh --retire-prom-timer
             sudo install -o root -g root -m 644 ops/nginx/request-id-log-format.conf /etc/nginx/conf.d/gifgloo-request-id-log.conf
             sudo nginx -t
             sudo systemctl reload nginx

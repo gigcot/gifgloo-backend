@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect the completed UTC day and retry pending Gifgloo diagnostics
+
+[Timer]
+OnCalendar=*-*-* *:12:00 UTC
+RandomizedDelaySec=3min
+Persistent=true
+Unit=gifgloo-host-diagnostics.service
+
+[Install]
+WantedBy=timers.target

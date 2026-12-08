@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove obsolete Gifgloo backend release image tags
+After=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=gifgloo-retention/images
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/gifgloo-retention/observe-backend-images.py apply

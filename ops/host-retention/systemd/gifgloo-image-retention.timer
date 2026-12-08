@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Gifgloo backend release image retention hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
