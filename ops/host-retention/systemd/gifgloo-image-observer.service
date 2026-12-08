@@ -1,0 +1,16 @@
+[Unit]
+Description=Observe Gifgloo backend image transitions
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+StateDirectory=gifgloo-retention/images
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/gifgloo-retention/observe-backend-images.py watch
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

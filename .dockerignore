@@ -12,3 +12,4 @@ tests/composition/results
 load_test
 portfolio-export
 monitoring
+ops/host-retention

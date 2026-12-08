@@ -1,10 +1,20 @@
+x-monitoring-defaults: &monitoring-defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   prometheus:
+    <<: *monitoring-defaults
     image: prom/prometheus:latest
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=7d"
+      - "--storage.tsdb.retention.size=1GB"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -18,6 +28,7 @@ services:
       - nginx-exporter
 
   grafana:
+    <<: *monitoring-defaults
     image: grafana/grafana:latest
     ports:
       - "127.0.0.1:3000:3000"
@@ -30,6 +41,7 @@ services:
       - loki
 
   loki:
+    <<: *monitoring-defaults
     image: grafana/loki:latest
     command: "-config.file=/etc/loki/config.yml"
     ports:
@@ -39,22 +51,26 @@ services:
       - loki_data:/loki
 
   alloy:
+    <<: *monitoring-defaults
     image: grafana/alloy:latest
     command:
       - "run"
       - "/etc/alloy/config.alloy"
+      - "--storage.path=/data-alloy"
       - "--server.http.listen-addr=0.0.0.0:12345"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:12345:12345"
     volumes:
+      - /var/lib/gifgloo-alloy:/data-alloy
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/log:/var/log:ro
     depends_on:
       - loki
 
   node-exporter:
+    <<: *monitoring-defaults
     image: prom/node-exporter:latest
     command:
       - "--path.procfs=/host/proc"
@@ -71,12 +87,14 @@ services:
       - /tmp/gifgloo-node-exporter:/textfile_collector:ro
 
   postgres-exporter:
+    <<: *monitoring-defaults
     image: prometheuscommunity/postgres-exporter:latest
     network_mode: host
     environment:
       DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-5432}/${POSTGRES_DB}?sslmode=disable"
 
   nginx-exporter:
+    <<: *monitoring-defaults
     image: nginx/nginx-prometheus-exporter:latest
     command:
       - "--nginx.scrape-uri=http://host.docker.internal:8080/nginx_status"

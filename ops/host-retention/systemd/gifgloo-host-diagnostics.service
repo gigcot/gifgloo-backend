@@ -1,0 +1,17 @@
+[Unit]
+Description=Archive bounded Gifgloo host diagnostics
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/gifgloo-host-diagnostics/collect.py sync
+UMask=0077
+StateDirectory=gifgloo-host-diagnostics
+StateDirectoryMode=0700
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+Nice=15
+TimeoutStartSec=10min
